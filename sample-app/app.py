@@ -5,7 +5,9 @@ import os
 app = Flask(__name__)
 
 # VULN #1 — secret en dur (GitLeaks va le détecter)
-SECRET_KEY = "super_secret_password_1234"
+SECRET_KEY = "Simonsecret1143+)"
+AWS_ACCESS_KEY = "AKIAIOSFODNN7EXAMPLE"
+AWS_SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
 DB_PATH = "users.db"
 
 

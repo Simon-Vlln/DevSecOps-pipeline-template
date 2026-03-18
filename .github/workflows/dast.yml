@@ -6,6 +6,7 @@ on:
   # Le DAST ne tourne pas sur chaque PR — trop long.
   # On le déclenche sur main ou manuellement.
   workflow_dispatch:
+  workflow_call:  # Permet d'appeler ce workflow depuis full-pipeline.yml
 
 jobs:
   dast:
@@ -33,7 +34,7 @@ jobs:
         uses: zaproxy/action-baseline@v0.12.0
         with:
           target: "http://localhost:5000"
-          rules_file_name: ".zap/rules.tsv"
+          rules_file_name: "sample-app/.zap/rules.tsv"
           cmd_options: "-a"   # inclut les règles alpha
           fail_action: true   # fail si alertes MEDIUM ou HIGH
 

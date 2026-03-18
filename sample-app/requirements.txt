@@ -1,5 +1,5 @@
 # VULN #5 — versions volontairement anciennes avec des CVE connues
-# Trivy / Grype vont les détecter
+# Trivy / Grype
 
 Flask==2.0.1
 Werkzeug==2.0.1
