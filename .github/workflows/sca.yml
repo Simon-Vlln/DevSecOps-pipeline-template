@@ -1,0 +1,84 @@
+name: "SCA + Secrets + Container Scan — Trivy & GitLeaks"
+
+on:
+  push:
+    branches: ["main", "develop"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+
+  # ─────────────────────────────────────────────
+  # JOB 1 — Détection de secrets dans le code
+  # ─────────────────────────────────────────────
+  secrets-detection:
+    name: Secrets Detection (GitLeaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # GitLeaks scanne tout l'historique git
+
+      - name: Run GitLeaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # GitLeaks fait échouer le job si un secret est détecté
+        # Exemples détectés : clés AWS, tokens GitHub, mots de passe, etc.
+
+  # ─────────────────────────────────────────────
+  # JOB 2 — Scan des dépendances (SCA)
+  # ─────────────────────────────────────────────
+  dependency-scan:
+    name: Dependency Scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Trivy — scan du filesystem (requirements.txt)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: "fs"
+          scan-ref: "./sample-app"
+          format: "sarif"
+          output: "trivy-fs.sarif"
+          severity: "HIGH,CRITICAL"
+          exit-code: "1"   # fail si CVE HIGH ou CRITICAL trouvée
+
+      - name: Upload résultats vers GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+  # ─────────────────────────────────────────────
+  # JOB 3 — Build Docker + scan de l'image
+  # ─────────────────────────────────────────────
+  container-scan:
+    name: Container Scan (Trivy)
+    runs-on: ubuntu-latest
+    needs: [secrets-detection, dependency-scan]
+    # On ne build l'image que si les jobs précédents passent
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t sample-app:${{ github.sha }} ./sample-app
+
+      - name: Trivy — scan de l'image buildée
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: "image"
+          image-ref: "sample-app:${{ github.sha }}"
+          format: "sarif"
+          output: "trivy-image.sarif"
+          severity: "HIGH,CRITICAL"
+          exit-code: "1"
+
+      - name: Upload résultats vers GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image

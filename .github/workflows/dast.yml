@@ -1,0 +1,50 @@
+name: "DAST — OWASP ZAP"
+
+on:
+  push:
+    branches: ["main"]
+  # Le DAST ne tourne pas sur chaque PR — trop long.
+  # On le déclenche sur main ou manuellement.
+  workflow_dispatch:
+
+jobs:
+  dast:
+    name: Dynamic Analysis (OWASP ZAP)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build et démarrer l'app en container éphémère
+        run: |
+          docker build -t sample-app:test ./sample-app
+          docker run -d \
+            --name sample-app \
+            -p 5000:5000 \
+            sample-app:test
+          # Attendre que l'app soit prête
+          sleep 5
+          curl --retry 5 --retry-delay 2 http://localhost:5000/health
+
+      - name: Run OWASP ZAP Baseline Scan
+        # Baseline scan = scan passif (pas d'attaque active)
+        # Il analyse les headers HTTP, la config TLS,
+        # les vulnérabilités évidentes sans stress-tester l'app
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: "http://localhost:5000"
+          rules_file_name: ".zap/rules.tsv"
+          cmd_options: "-a"   # inclut les règles alpha
+          fail_action: true   # fail si alertes MEDIUM ou HIGH
+
+      - name: Upload rapport ZAP
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-report
+          path: report_html.html
+          retention-days: 30
+
+      - name: Cleanup
+        if: always()
+        run: docker stop sample-app && docker rm sample-app

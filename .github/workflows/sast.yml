@@ -1,0 +1,42 @@
+name: "SAST — Semgrep"
+
+on:
+  push:
+    branches: ["main", "develop"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  semgrep:
+    name: Static Analysis
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep (ruleset sécurité)
+        # p/python          → vulnérabilités Python générales
+        # p/flask           → vulnérabilités spécifiques Flask
+        # p/owasp-top-ten   → les 10 vulnérabilités OWASP les plus communes
+        # p/secrets         → secrets en dur dans le code
+        run: |
+          semgrep scan \
+            --config "p/python" \
+            --config "p/flask" \
+            --config "p/owasp-top-ten" \
+            --config "p/secrets" \
+            --sarif \
+            --output semgrep-results.sarif \
+            ./sample-app
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+
+      - name: Upload résultats vers GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()   # upload même si Semgrep trouve des failles
+        with:
+          sarif_file: semgrep-results.sarif
+          category: semgrep

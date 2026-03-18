@@ -1,0 +1,7 @@
+# VULN #5 — versions volontairement anciennes avec des CVE connues
+# Trivy / Grype vont les détecter
+
+Flask==2.0.1
+Werkzeug==2.0.1
+requests==2.25.0
+Jinja2==3.0.1

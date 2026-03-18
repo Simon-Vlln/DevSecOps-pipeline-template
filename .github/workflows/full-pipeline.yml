@@ -1,0 +1,51 @@
+name: "Pipeline DevSecOps Complet"
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+
+  # ── GATE 1 ──────────────────────────────────
+  secrets-detection:
+    name: "[Gate 1] Secrets Detection"
+    uses: ./.github/workflows/sca.yml
+    # Réutilise le job défini dans sca.yml
+
+  sast:
+    name: "[Gate 1] SAST"
+    uses: ./.github/workflows/sast.yml
+
+  # ── GATE 2 ──────────────────────────────────
+  opa-policy:
+    name: "[Gate 2] Policy as Code"
+    needs: [sast, secrets-detection]
+    uses: ./.github/workflows/policy-sbom.yml
+
+  # ── GATE 3 ──────────────────────────────────
+  dast:
+    name: "[Gate 3] DAST"
+    needs: [opa-policy]
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/dast.yml
+
+  # ── RÉSUMÉ FINAL ────────────────────────────
+  pipeline-summary:
+    name: "Pipeline Summary"
+    runs-on: ubuntu-latest
+    needs: [sast, secrets-detection, opa-policy]
+    if: always()
+    steps:
+      - name: Résumé des gates
+        run: |
+          echo "## DevSecOps Pipeline Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Gate | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Secrets Detection | ${{ needs.secrets-detection.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| SAST (Semgrep) | ${{ needs.sast.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Policy as Code (OPA) | ${{ needs.opa-policy.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Commit: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY

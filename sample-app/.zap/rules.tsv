@@ -1,0 +1,17 @@
+# Règles ZAP personnalisées
+# Format : ID_règle	ACTION	PARAMÈTRES
+#
+# ACTIONS :
+#   IGNORE  → ne pas reporter cette alerte
+#   WARN    → reporter comme warning (ne fait pas échouer le pipeline)
+#   FAIL    → faire échouer le pipeline si cette alerte est trouvée
+#
+# IDs courants :
+#   10020 → Anti-clickjacking Header manquant
+#   10021 → X-Content-Type-Options manquant
+#   10038 → Content Security Policy manquant
+#   10096 → Timestamp disclosure
+#   10049 → Storable and Cacheable Content
+
+10096	IGNORE
+10049	WARN
